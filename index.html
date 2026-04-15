@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VocabFlow | Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --secondary: #10b981;
+            --bg: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+            --nav-height: 70px;
+        }
+
+        * { box-sizing: border-box; scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top left, #1e293b, #0f172a);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+        }
+
+        /* Responsive Grid System */
+        .app-layout {
+            display: grid;
+            grid-template-columns: 1fr 400px; /* Big screen: Main content + Sidebar */
+            gap: 30px;
+            width: 100%;
+            max-width: 1200px;
+            padding: 40px 20px;
+            padding-bottom: 100px; /* Space for mobile nav */
+        }
+
+        @media (max-width: 900px) {
+            .app-layout { grid-template-columns: 1fr; padding-top: 20px; }
+            .sidebar { display: none; } /* Hide sidebar on mobile, use bottom-up approach */
+            .sidebar.mobile-visible { display: block; }
+        }
+
+        header { margin-bottom: 30px; }
+        header h1 { margin: 0; font-size: 2rem; background: linear-gradient(to right, #818cf8, #34d399); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+        /* Card Styles */
+        .card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 24px;
+            border-radius: 24px;
+            margin-bottom: 24px;
+        }
+
+        .section-title { font-size: 0.8rem; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px; display: block; }
+
+        /* Inputs & Buttons */
+        input {
+            width: 100%; padding: 14px; background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 14px;
+            color: white; font-size: 1rem; outline: none;
+        }
+        input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.2); }
+
+        .btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 15px; }
+        button {
+            padding: 12px; border-radius: 12px; border: none; font-weight: 600; cursor: pointer; font-family: inherit; transition: 0.2s;
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-ghost { background: rgba(255, 255, 255, 0.05); color: var(--text-main); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .btn-audio { background: none; border: 1px solid var(--primary); color: var(--primary); width: 100%; margin: 15px 0; }
+
+        /* Library List */
+        .library-container { max-height: 80vh; overflow-y: auto; padding-right: 10px; }
+        .library-container::-webkit-scrollbar { width: 5px; }
+        .library-container::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 10px; }
+
+        .lib-card {
+            background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 16px; border-radius: 16px; margin-bottom: 12px; position: relative;
+        }
+
+        /* Bottom Mobile Nav */
+        .bottom-nav {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            width: 90%; max-width: 400px; height: 65px;
+            background: rgba(30, 41, 59, 0.9); backdrop-filter: blur(20px);
+            border-radius: 20px; border: 1px solid rgba(255,255,255,0.1);
+            display: none; justify-content: space-around; align-items: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5); z-index: 1000;
+        }
+
+        @media (max-width: 900px) { .bottom-nav { display: flex; } }
+
+        .nav-item { color: var(--text-dim); text-decoration: none; font-size: 0.8rem; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+        .nav-item.active { color: var(--primary); }
+
+        .status { font-size: 0.75rem; color: var(--secondary); margin-top: 8px; font-weight: 600; height: 18px; }
+
+        .example-box { font-size: 0.85rem; color: #d1fae5; font-style: italic; border-left: 2px solid var(--secondary); padding-left: 10px; margin-top: 8px; }
+    </style>
+</head>
+<body>
+
+<div class="app-layout">
+    <main id="home-section">
+        <header>
+            <h1>VocabFlow</h1>
+            <p>Ready to learn, Bro?</p>
+        </header>
+
+        <div class="card">
+            <span class="section-title">Quick Book Search</span>
+            <input type="text" id="searchInput" placeholder="Find word... (Enter)" onkeypress="handleSearch(event)">
+            <div id="searchStatus" class="status"></div>
+            
+            <div id="searchResult" style="display:none; margin-top: 20px;">
+                <h2 id="s-word" style="margin:0"></h2>
+                <p id="s-meaning" style="color:var(--text-dim); margin:10px 0"></p>
+                <div id="s-example" class="example-box"></div>
+                <button class="btn-audio" onclick="speak('s-word')">🔊 Pronounce</button>
+                <div class="btn-group">
+                    <button class="btn-ghost" onclick="resetSearch()">Dismiss</button>
+                    <button class="btn-primary" onclick="saveSearch()">Save to Library</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <span class="section-title">Unlimited Essentials</span>
+            <h2 id="g-word" style="margin:0">Leverage</h2>
+            <p id="g-meaning" style="color:var(--text-dim); margin:10px 0">Use something to maximum advantage.</p>
+            <div id="g-example" class="example-box">"We can leverage AI to code faster."</div>
+            <button class="btn-audio" onclick="speak('g-word')">🔊 Pronounce</button>
+            <div class="btn-group">
+                <button class="btn-ghost" onclick="nextGen()">Next Word</button>
+                <button class="btn-primary" onclick="saveGen()">Save Word</button>
+            </div>
+            <div id="genStatus" class="status"></div>
+        </div>
+
+        <div id="mobile-library-anchor"></div>
+    </main>
+
+    <aside class="sidebar-section" id="library-section">
+        <div class="card" style="height: 100%; min-height: 400px;">
+            <span class="section-title">Your Library</span>
+            <div id="libraryList" class="library-container">
+                </div>
+        </div>
+    </aside>
+</div>
+
+<nav class="bottom-nav">
+    <a href="#home-section" class="nav-item active">🏠 Home</a>
+    <a href="#mobile-library-anchor" class="nav-item">📚 Library</a>
+</nav>
+
+<script>
+    const essentials = [
+        { w: "Scalable", m: "Able to be changed in size or scale.", e: "The code is highly scalable." },
+        { w: "Robust", m: "Strong and healthy; vigorous.", e: "A robust framework prevents crashes." },
+        { w: "Pragmatic", m: "Dealing with things realistically.", e: "Let's take a pragmatic approach." },
+        { w: "Automate", m: "To make a process run by itself.", e: "Automate your daily tasks with scripts." }
+    ];
+
+    function speak(id) {
+        const text = document.getElementById(id).innerText;
+        const msg = new SpeechSynthesisUtterance(text);
+        window.speechSynthesis.speak(msg);
+    }
+
+    async function handleSearch(e) {
+        if (e.key === 'Enter') {
+            const word = e.target.value.trim();
+            if (!word) return;
+            document.getElementById('searchStatus').innerText = "Searching...";
+            try {
+                const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${word}`);
+                const data = await res.json();
+                if (data.title !== "No Definitions Found") {
+                    const entry = data[0];
+                    const def = entry.meanings[0].definitions[0];
+                    document.getElementById('s-word').innerText = entry.word;
+                    document.getElementById('s-meaning').innerText = def.definition;
+                    document.getElementById('s-example').innerText = def.example ? `"${def.example}"` : "No example found.";
+                    document.getElementById('searchResult').style.display = "block";
+                    document.getElementById('searchStatus').innerText = "";
+                } else { document.getElementById('searchStatus').innerText = "Word not found"; }
+            } catch (err) { document.getElementById('searchStatus').innerText = "Network Error"; }
+        }
+    }
+
+    function resetSearch() {
+        document.getElementById('searchResult').style.display = "none";
+        document.getElementById('searchInput').value = "";
+    }
+
+    function nextGen() {
+        const item = essentials[Math.floor(Math.random() * essentials.length)];
+        document.getElementById('g-word').innerText = item.w;
+        document.getElementById('g-meaning').innerText = item.m;
+        document.getElementById('g-example').innerText = `"${item.e}"`;
+        document.getElementById('genStatus').innerText = "";
+    }
+
+    function saveSearch() {
+        saveToLib({ w: document.getElementById('s-word').innerText, m: document.getElementById('s-meaning').innerText, e: document.getElementById('s-example').innerText });
+        resetSearch();
+    }
+
+    function saveGen() {
+        saveToLib({ w: document.getElementById('g-word').innerText, m: document.getElementById('g-meaning').innerText, e: document.getElementById('g-example').innerText });
+        document.getElementById('genStatus').innerText = "Saved!";
+    }
+
+    function saveToLib(word) {
+        let lib = JSON.parse(localStorage.getItem('vocabFlowPro') || '[]');
+        if (!lib.some(i => i.w.toLowerCase() === word.w.toLowerCase())) {
+            lib.unshift(word);
+            localStorage.setItem('vocabFlowPro', JSON.stringify(lib));
+            renderLib();
+        }
+    }
+
+    function renderLib() {
+        const container = document.getElementById('libraryList');
+        const lib = JSON.parse(localStorage.getItem('vocabFlowPro') || '[]');
+        container.innerHTML = lib.map(item => `
+            <div class="lib-card">
+                <div style="display:flex; justify-content:space-between">
+                    <strong>${item.w}</strong>
+                    <span style="cursor:pointer; color:var(--primary)" onclick="speakText('${item.w}')">🔊</span>
+                </div>
+                <p style="font-size:0.8rem; color:var(--text-dim); margin:5px 0">${item.m}</p>
+                <div style="font-size:0.75rem; color:var(--secondary)">${item.e}</div>
+            </div>
+        `).join('');
+    }
+
+    function speakText(t) { window.speechSynthesis.speak(new SpeechSynthesisUtterance(t)); }
+
+    renderLib();
+</script>
+</body>
+</html>
