@@ -163,17 +163,43 @@
 </nav>
 
 <script>
-    const essentials = [
+let essentials = [
         { w: "Scalable", m: "Able to be changed in size or scale.", e: "The code is highly scalable." },
-        { w: "Robust", m: "Strong and healthy; vigorous.", e: "A robust framework prevents crashes." },
-        { w: "Pragmatic", m: "Dealing with things realistically.", e: "Let's take a pragmatic approach." },
-        { w: "Automate", m: "To make a process run by itself.", e: "Automate your daily tasks with scripts." }
+        { w: "Robust", m: "Strong and healthy; vigorous.", e: "A robust framework prevents crashes." }
     ];
 
     function speak(id) {
         const text = document.getElementById(id).innerText;
-        const msg = new SpeechSynthesisUtterance(text);
-        window.speechSynthesis.speak(msg);
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+    }
+
+    // NEW: Creates a fallback sentence if the API has no example
+    function generateFallbackExample(word) {
+        const templates = [
+            `It is important to understand the concept of ${word}.`,
+            `The teacher asked us to use the word "${word}" in a sentence.`,
+            `How does ${word} apply to this specific situation?`,
+            `We need to focus on the ${word} aspect of this project.`
+        ];
+        return `"${templates[Math.floor(Math.random() * templates.length)]}"`;
+    }
+
+    async function getWordData(word) {
+        try {
+            const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${word}`);
+            const data = await res.json();
+            if (data.title === "No Definitions Found") return null;
+            
+            const entry = data[0];
+            const def = entry.meanings[0].definitions[0];
+            
+            return {
+                w: entry.word,
+                m: def.definition,
+                // Check if API has example; if not, generate a custom one
+                e: def.example ? `"${def.example}"` : generateFallbackExample(entry.word)
+            };
+        } catch (e) { return null; }
     }
 
     async function handleSearch(e) {
@@ -181,19 +207,42 @@
             const word = e.target.value.trim();
             if (!word) return;
             document.getElementById('searchStatus').innerText = "Searching...";
-            try {
-                const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${word}`);
-                const data = await res.json();
-                if (data.title !== "No Definitions Found") {
-                    const entry = data[0];
-                    const def = entry.meanings[0].definitions[0];
-                    document.getElementById('s-word').innerText = entry.word;
-                    document.getElementById('s-meaning').innerText = def.definition;
-                    document.getElementById('s-example').innerText = def.example ? `"${def.example}"` : "No example found.";
-                    document.getElementById('searchResult').style.display = "block";
-                    document.getElementById('searchStatus').innerText = "";
-                } else { document.getElementById('searchStatus').innerText = "Word not found"; }
-            } catch (err) { document.getElementById('searchStatus').innerText = "Network Error"; }
+            const result = await getWordData(word);
+            
+            if (result) {
+                document.getElementById('s-word').innerText = result.w;
+                document.getElementById('s-meaning').innerText = result.m;
+                document.getElementById('s-example').innerText = result.e;
+                document.getElementById('searchResult').style.display = "block";
+                document.getElementById('searchStatus').innerText = "";
+            } else { 
+                document.getElementById('searchStatus').innerText = "Word not found"; 
+            }
+        }
+    }
+
+    async function nextGen() {
+        const status = document.getElementById('genStatus');
+        status.innerText = "Fetching...";
+        
+        try {
+            const wordRes = await fetch('https://random-word-api.herokuapp.com/word?number=1');
+            const [randomWord] = await wordRes.json();
+            const data = await getWordData(randomWord);
+            
+            if (data) {
+                document.getElementById('g-word').innerText = data.w;
+                document.getElementById('g-meaning').innerText = data.m;
+                document.getElementById('g-example').innerText = data.e;
+                status.innerText = "";
+            } else {
+                nextGen(); // Try again if word is too obscure
+            }
+        } catch (err) {
+            const item = essentials[Math.floor(Math.random() * essentials.length)];
+            document.getElementById('g-word').innerText = item.w;
+            document.getElementById('g-meaning').innerText = item.m;
+            document.getElementById('g-example').innerText = item.e;
         }
     }
 
@@ -202,21 +251,21 @@
         document.getElementById('searchInput').value = "";
     }
 
-    function nextGen() {
-        const item = essentials[Math.floor(Math.random() * essentials.length)];
-        document.getElementById('g-word').innerText = item.w;
-        document.getElementById('g-meaning').innerText = item.m;
-        document.getElementById('g-example').innerText = `"${item.e}"`;
-        document.getElementById('genStatus').innerText = "";
-    }
-
     function saveSearch() {
-        saveToLib({ w: document.getElementById('s-word').innerText, m: document.getElementById('s-meaning').innerText, e: document.getElementById('s-example').innerText });
+        saveToLib({ 
+            w: document.getElementById('s-word').innerText, 
+            m: document.getElementById('s-meaning').innerText, 
+            e: document.getElementById('s-example').innerText 
+        });
         resetSearch();
     }
 
     function saveGen() {
-        saveToLib({ w: document.getElementById('g-word').innerText, m: document.getElementById('g-meaning').innerText, e: document.getElementById('g-example').innerText });
+        saveToLib({ 
+            w: document.getElementById('g-word').innerText, 
+            m: document.getElementById('g-meaning').innerText, 
+            e: document.getElementById('g-example').innerText 
+        });
         document.getElementById('genStatus').innerText = "Saved!";
     }
 
@@ -235,7 +284,7 @@
         container.innerHTML = lib.map(item => `
             <div class="lib-card">
                 <div style="display:flex; justify-content:space-between">
-                    <strong>${item.w}</strong>
+                    <strong style="text-transform: capitalize;">${item.w}</strong>
                     <span style="cursor:pointer; color:var(--primary)" onclick="speakText('${item.w}')">🔊</span>
                 </div>
                 <p style="font-size:0.8rem; color:var(--text-dim); margin:5px 0">${item.m}</p>
